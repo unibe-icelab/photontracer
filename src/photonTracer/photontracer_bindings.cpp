@@ -213,6 +213,8 @@ PYBIND11_MODULE(photontracer_bindings, m)
         .value("DIRECTION_HISTOGRAM_HEALPIX", OutputType::DIRECTION_HISTOGRAM_HEALPIX, doc::OutputType_DIRECTION_HISTOGRAM_HEALPIX)
         .value("FIRST_POSITION", OutputType::FIRST_POSITION, doc::OutputType_FIRST_POSITION)
         .value("MEDIUM_PATH_LENGTH", OutputType::MEDIUM_PATH_LENGTH, doc::OutputType_MEDIUM_PATH_LENGTH)
+        .value("MIN_POSITION", OutputType::MIN_POSITION, doc::OutputType_MIN_POSITION)
+        .value("MAX_POSITION", OutputType::MAX_POSITION, doc::OutputType_MAX_POSITION)
         .export_values();
 
     // Bind RefractiveIndex with support for Python complex numbers.

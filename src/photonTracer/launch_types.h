@@ -76,6 +76,8 @@ enum class OutputType
     DIRECTION_HISTOGRAM_HEALPIX = 13, // uint32_t: histogram of scattered directions binned via HEALPix
     FIRST_POSITION = 14,              // float3: position of the first interaction, NaN if there was none
     MEDIUM_PATH_LENGTH = 15,          // double[numberOfMaterials]: geometric distance travelled in each medium
+    MIN_POSITION = 16,                // float3: component-wise minimum of the interaction points, NaN if none
+    MAX_POSITION = 17,                // float3: component-wise maximum of the interaction points, NaN if none
 
     OUTPUT_TYPE_COUNT
 };
@@ -98,6 +100,8 @@ enum OutputFlags : uint32_t
     OUT_DIRECTION_HISTOGRAM_HEALPIX = 1u << static_cast<uint32_t>(OutputType::DIRECTION_HISTOGRAM_HEALPIX),
     OUT_FIRST_POSITION = 1u << static_cast<uint32_t>(OutputType::FIRST_POSITION),
     OUT_MEDIUM_PATH_LENGTH = 1u << static_cast<uint32_t>(OutputType::MEDIUM_PATH_LENGTH),
+    OUT_MIN_POSITION = 1u << static_cast<uint32_t>(OutputType::MIN_POSITION),
+    OUT_MAX_POSITION = 1u << static_cast<uint32_t>(OutputType::MAX_POSITION),
 };
 
 struct DeviceOutputBuffers
@@ -118,6 +122,8 @@ struct DeviceOutputBuffers
     uint32_t *directionHistogramHealpix; // Histogram of miss directions (HEALPix bins)
     float3 *firstPosition;               // Position of the first interaction of the ray
     double *mediumPathLength;            // [ray * numberOfMaterials + medium]: distance travelled in each medium
+    float3 *minPosition;                 // Component-wise minimum of the interaction points of the ray
+    float3 *maxPosition;                 // Component-wise maximum of the interaction points of the ray
 };
 
 /// Index of a launch point in the output buffers

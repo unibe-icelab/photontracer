@@ -131,6 +131,7 @@ void traceLightRay(const EmbreeAccelerationStructure &structure, const HitGroupD
         ctx.mediumPathLength = params.deviceOutputBuffers.mediumPathLength + static_cast<uint64_t>(idx) * params.numberOfMaterials;
     }
     uint32_t scatteringCount = 0;
+    PositionBounds bounds;
     const int traceSlot = findTraceSlot(params.trace, idx);
     for (;;)
     {
@@ -185,6 +186,7 @@ void traceLightRay(const EmbreeAccelerationStructure &structure, const HitGroupD
         }
 
         handleMaterialHit(ctx, hit, hitGroup, params.lengthScale, params.useComplexFresnel, nextSample);
+        updatePositionBounds(params.outputFlags, prd, bounds);
 
         if (scatteringCount == 0)
         {
@@ -205,6 +207,7 @@ void traceLightRay(const EmbreeAccelerationStructure &structure, const HitGroupD
 
     writeMainTraceOutputs(params.outputFlags, params.deviceOutputBuffers, idx, prd,
                           rayDirection, stokesIn, qMinusAxisIn, scatteringCount);
+    writePositionBounds(params.outputFlags, params.deviceOutputBuffers, idx, bounds);
 }
 
 /// Surfaces crossed by a ray along +z from a random point of the box: leaving minus entering

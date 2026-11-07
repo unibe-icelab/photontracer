@@ -90,6 +90,8 @@ DeviceOutputBuffers OutputBuffers::getDeviceOutputBuffers() const
     outputBuffers.directionHistogramHealpix = getBuffer<uint32_t>(OutputType::DIRECTION_HISTOGRAM_HEALPIX);
     outputBuffers.firstPosition = getBuffer<float3>(OutputType::FIRST_POSITION);
     outputBuffers.mediumPathLength = getBuffer<double>(OutputType::MEDIUM_PATH_LENGTH);
+    outputBuffers.minPosition = getBuffer<float3>(OutputType::MIN_POSITION);
+    outputBuffers.maxPosition = getBuffer<float3>(OutputType::MAX_POSITION);
 
     return outputBuffers;
 }

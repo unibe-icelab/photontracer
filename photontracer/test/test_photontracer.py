@@ -1164,3 +1164,88 @@ def test_white_monte_carlo_reweighting_matches_analog_absorption(backend):
         if k == 1e-3:
             # analog path lengths stop at the absorption point, so they are clearly shorter here
             assert analog.get_output_buffer(OutputType.MEDIUM_PATH_LENGTH)[:, 1].mean() < 0.9 * length.mean()
+
+
+def test_position_bounds_of_a_slab_at_normal_incidence(backend):
+    # A 5 mm glass slab at z in [-5, 0]: rays reflected at the top only touch z = 0,
+    # all others reach the bottom face at z = -5
+    slab = trimesh.creation.box(extents=(100, 100, 5), transform=trimesh.transformations.translation_matrix((0, 0, -2.5)))
+    sim = Simulation(backend=backend)
+    sim.geometry = MeshGeometry(slab.vertices, slab.faces)
+    sim.materials = [Material(MaterialType.REFRACTIVE, 1 + 0j), Material(MaterialType.REFRACTIVE, 1.5 + 0j)]
+    sim.wavelength_um = 0.5
+    sim.length_unit = LengthUnit.MILLI_METER
+    sim.ray_generator = ParallelRayGenerator(number_of_rays=20_000, origin=[0, 0, 10], direction=[0, 0, -1], offset_radius=1)
+    sim.outputs = [OutputType.MIN_POSITION, OutputType.MAX_POSITION, OutputType.SCATTERING_COUNT]
+    sim.run()
+
+    lo = sim.get_output_buffer(OutputType.MIN_POSITION)
+    hi = sim.get_output_buffer(OutputType.MAX_POSITION)
+    count = sim.get_output_buffer(OutputType.SCATTERING_COUNT)
+    assert lo.shape == hi.shape == (20_000, 3)
+    reflected = count == 1
+    assert reflected.any() and (~reflected).any()
+    assert np.allclose(lo[reflected, 2], 0, atol=1e-3)
+    assert np.allclose(lo[~reflected, 2], -5, atol=1e-3)
+    assert np.allclose(hi[:, 2], 0, atol=1e-3)
+    # normal incidence: the ray stays on its vertical line
+    assert np.allclose(lo[:, :2], hi[:, :2], atol=1e-4)
+
+
+def test_position_bounds_are_nan_without_interaction(backend):
+    slab = trimesh.creation.box(extents=[10, 10, 1], transform=trimesh.transformations.translation_matrix([0, 0, -0.5]))
+    sim = Simulation(backend=backend)
+    sim.geometry = MeshGeometry(slab.vertices, slab.faces)
+    sim.materials = [Material(MaterialType.REFRACTIVE, 1 + 0j), Material(MaterialType.REFRACTIVE, 1.5 + 0j)]
+    sim.wavelength_um = 1.0
+    sim.ray_generator = ParallelRayGenerator(number_of_rays=100, origin=(20, 0, 10), direction=[0, 0, -1], offset_radius=0.05)
+    sim.outputs = [OutputType.MIN_POSITION, OutputType.MAX_POSITION]
+    sim.run()
+    assert np.isnan(sim.get_output_buffer(OutputType.MIN_POSITION)).all()
+    assert np.isnan(sim.get_output_buffer(OutputType.MAX_POSITION)).all()
+
+
+def _plate_stack(count, gap=1.0, thickness=1.0):
+    plates = [trimesh.creation.box(extents=(100, 100, thickness),
+                                   transform=trimesh.transformations.translation_matrix((0, 0, -i * (gap + thickness) - thickness / 2)))
+              for i in range(count)]
+    return trimesh.util.concatenate(plates)
+
+
+def test_deep_trace_cut_at_a_depth_equals_a_layer_over_a_black_base(backend):
+    # Reflectance of 5 glass plates over a black base, from (a) a trace of 30 plates keeping the rays
+    # that never went below the 5th plate, and (b) a direct trace with a black diffuse base
+    rays = 400_000
+    cut = -9.5  # between the bottom of plate 5 (z = -9) and the top of plate 6 (z = -10)
+    beam = dict(number_of_rays=rays, origin=[0, 0, 10], direction=[0, 0, -1], offset_radius=1)
+    glass = [Material(MaterialType.REFRACTIVE, 1 + 0j), Material(MaterialType.REFRACTIVE, 1.5 + 0j)]
+
+    deep = Simulation(backend=backend)
+    stack = _plate_stack(30)
+    deep.geometry = MeshGeometry(stack.vertices, stack.faces)
+    deep.materials = glass
+    deep.wavelength_um = 0.5
+    deep.ray_generator = ParallelRayGenerator(**beam)
+    deep.outputs = [OutputType.MIN_POSITION, OutputType.LAST_DIRECTION, OutputType.RAY_STATE]
+    deep.run()
+    up = (deep.get_output_buffer(OutputType.RAY_STATE) == 0) & (deep.get_output_buffer(OutputType.LAST_DIRECTION)[:, 2] > 0)
+    r_cut = np.mean(up & (deep.get_output_buffer(OutputType.MIN_POSITION)[:, 2] > cut))
+
+    direct = Simulation(backend=backend)
+    plates = _plate_stack(5)
+    base = trimesh.creation.box(extents=(100, 100, 1), transform=trimesh.transformations.translation_matrix((0, 0, cut - 0.5)))
+    identity = np.eye(4)[np.newaxis, :3].repeat(2, axis=0).astype(np.float32)
+    direct.geometry = InstanceGeometry([MeshGeometry(plates.vertices, plates.faces), MeshGeometry(base.vertices, base.faces)],
+                                       identity, [0, 1], [1, 2])
+    direct.materials = glass + [Material(MaterialType.DIFFUSE, 0.0)]
+    direct.wavelength_um = 0.5
+    direct.ray_generator = ParallelRayGenerator(**beam)
+    direct.seed = 99
+    direct.outputs = [OutputType.LAST_DIRECTION, OutputType.RAY_STATE]
+    direct.run()
+    r_direct = np.mean((direct.get_output_buffer(OutputType.RAY_STATE) == 0) &
+                       (direct.get_output_buffer(OutputType.LAST_DIRECTION)[:, 2] > 0))
+
+    sigma = np.sqrt(r_cut * (1 - r_cut) / rays + r_direct * (1 - r_direct) / rays)
+    assert 0.2 < r_direct < 0.5
+    assert abs(r_cut - r_direct) < 4 * sigma, (r_cut, r_direct, sigma)

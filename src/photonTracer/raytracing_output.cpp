@@ -30,6 +30,8 @@ RayTracingOutput::RayTracingOutput()
         {OutputType::DIRECTION_HISTOGRAM_HEALPIX, "directionHistogramHealpix", sizeof(uint32_t), BufferDescriptor::ElementType::UInt32, false, 0, true},
         {OutputType::FIRST_POSITION, "firstPosition", sizeof(float3), BufferDescriptor::ElementType::Float3, false},
         {OutputType::MEDIUM_PATH_LENGTH, "mediumPathLength", sizeof(double), BufferDescriptor::ElementType::Double, false, 0, true},
+        {OutputType::MIN_POSITION, "minPosition", sizeof(float3), BufferDescriptor::ElementType::Float3, false},
+        {OutputType::MAX_POSITION, "maxPosition", sizeof(float3), BufferDescriptor::ElementType::Float3, false},
     };
 
     const auto expectedSize = static_cast<size_t>(OutputType::OUTPUT_TYPE_COUNT);

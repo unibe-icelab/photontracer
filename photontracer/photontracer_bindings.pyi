@@ -46,7 +46,7 @@ import numpy
 import numpy.typing
 import photontracer._typing
 import typing
-__all__: list[str] = ['Backend', 'CameraRayGenerator', 'DIFFUSE', 'DIRECTION_HISTOGRAM_HEALPIX', 'Diffuse', 'DiffuseRayGenerator', 'EMBREE', 'FIRST_POSITION', 'GeometryType', 'IGeometry', 'IRayGenerator', 'InstanceGeometry', 'IsotropicRayGenerator', 'LAST_DIRECTION', 'LAST_MEDIUM_ID', 'LAST_POSITION', 'LengthUnit', 'MEDIUM_PATH_LENGTH', 'MESH', 'MESH_INSTANCED', 'METER', 'MICRO_METER', 'MILLI_METER', 'MRG32K3A', 'Material', 'MaterialProperties', 'MaterialType', 'MeshGeometry', 'NUMBER_OF_WARNINGS', 'OPTICAL_PATH_LENGTH', 'OPTIX', 'OutputType', 'PCG32', 'ParallelRayGenerator', 'Q_MINUS_AXIS_IN', 'RAY_STATE', 'REFLECTIVE', 'REFRACTIVE', 'RandomNumberGenerator', 'Reflective', 'Refractive', 'RefractiveIndex', 'SCATTERING_ANGLE', 'SCATTERING_COUNT', 'SOURCE_DIRECTION', 'SOURCE_POSITION', 'STOKES_VECTOR', 'STOKES_VECTOR_IN', 'Simulation', 'TraceEvent', 'VOLUME_SCATTERING', 'VolumeScattering', 'available_backends', 'is_cuda_available', 'is_verbose', 'set_verbose']
+__all__: list[str] = ['Backend', 'CameraRayGenerator', 'DIFFUSE', 'DIRECTION_HISTOGRAM_HEALPIX', 'Diffuse', 'DiffuseRayGenerator', 'EMBREE', 'FIRST_POSITION', 'GeometryType', 'IGeometry', 'IRayGenerator', 'InstanceGeometry', 'IsotropicRayGenerator', 'LAST_DIRECTION', 'LAST_MEDIUM_ID', 'LAST_POSITION', 'LengthUnit', 'MAX_POSITION', 'MEDIUM_PATH_LENGTH', 'MESH', 'MESH_INSTANCED', 'METER', 'MICRO_METER', 'MILLI_METER', 'MIN_POSITION', 'MRG32K3A', 'Material', 'MaterialProperties', 'MaterialType', 'MeshGeometry', 'NUMBER_OF_WARNINGS', 'OPTICAL_PATH_LENGTH', 'OPTIX', 'OutputType', 'PCG32', 'ParallelRayGenerator', 'Q_MINUS_AXIS_IN', 'RAY_STATE', 'REFLECTIVE', 'REFRACTIVE', 'RandomNumberGenerator', 'Reflective', 'Refractive', 'RefractiveIndex', 'SCATTERING_ANGLE', 'SCATTERING_COUNT', 'SOURCE_DIRECTION', 'SOURCE_POSITION', 'STOKES_VECTOR', 'STOKES_VECTOR_IN', 'Simulation', 'TraceEvent', 'VOLUME_SCATTERING', 'VolumeScattering', 'available_backends', 'is_cuda_available', 'is_verbose', 'set_verbose']
 class GeometryType:
     """
     Type of a geometry, returned by IGeometry.get_type().
@@ -357,13 +357,19 @@ class OutputType:
       FIRST_POSITION : float32 (N, 3): position of the first interaction, at a surface or in a volume; NaN for rays that left the scene without one.
     
       MEDIUM_PATH_LENGTH : float64 (N, M): geometric distance each ray travelled in each medium, M = len(Simulation.materials); column 0 is the medium outside of all geometry. Segments are counted up to the next surface or to the point of absorption or volume scattering; the final segment of a ray that leaves the scene is not counted. With k = 0 in every medium no ray is absorbed, and the result for any absorption coefficients alpha_m follows by weighting each ray with exp(-sum_m alpha_m L_m) (white Monte Carlo); this neglects the effect of k on the Fresnel coefficients (Simulation.use_complex_fresnel).
+    
+      MIN_POSITION : float32 (N, 3): component-wise minimum of the points where the ray interacted (surfaces, volume scattering, absorption); NaN for rays without an interaction. For a medium below z = 0, -MIN_POSITION[:, 2] is the deepest point a ray reached, so one deep trace gives the result for any thinner layer over a black base: keep the rays with MIN_POSITION[:, 2] > -H. Surface points are the spawn points just off the surface.
+    
+      MAX_POSITION : float32 (N, 3): component-wise maximum of the points where the ray interacted; NaN for rays without an interaction. With MIN_POSITION, the bounding box of the interactions of each ray.
     """
     DIRECTION_HISTOGRAM_HEALPIX: typing.ClassVar[OutputType]
     FIRST_POSITION: typing.ClassVar[OutputType]
     LAST_DIRECTION: typing.ClassVar[OutputType]
     LAST_MEDIUM_ID: typing.ClassVar[OutputType]
     LAST_POSITION: typing.ClassVar[OutputType]
+    MAX_POSITION: typing.ClassVar[OutputType]
     MEDIUM_PATH_LENGTH: typing.ClassVar[OutputType]
+    MIN_POSITION: typing.ClassVar[OutputType]
     NUMBER_OF_WARNINGS: typing.ClassVar[OutputType]
     OPTICAL_PATH_LENGTH: typing.ClassVar[OutputType]
     Q_MINUS_AXIS_IN: typing.ClassVar[OutputType]
@@ -1408,12 +1414,14 @@ FIRST_POSITION: OutputType
 LAST_DIRECTION: OutputType
 LAST_MEDIUM_ID: OutputType
 LAST_POSITION: OutputType
+MAX_POSITION: OutputType
 MEDIUM_PATH_LENGTH: OutputType
 MESH: GeometryType
 MESH_INSTANCED: GeometryType
 METER: LengthUnit
 MICRO_METER: LengthUnit
 MILLI_METER: LengthUnit
+MIN_POSITION: OutputType
 MRG32K3A: RandomNumberGenerator
 NUMBER_OF_WARNINGS: OutputType
 OPTICAL_PATH_LENGTH: OutputType

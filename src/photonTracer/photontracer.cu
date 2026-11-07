@@ -189,6 +189,7 @@ static __forceinline__ __device__ void raygenLight()
     prd.randState = randState;
 
     uint32_t scatteringCount = 0;
+    PositionBounds bounds;
     int traceSlot = -1;
     if constexpr (Trace)
     {
@@ -219,6 +220,7 @@ static __forceinline__ __device__ void raygenLight()
         }
 
         traceRay(params.handle, prd, 0.0f, 1e16f);
+        updatePositionBounds(params.outputFlags, prd, bounds);
 
         if (scatteringCount == 0)
         {
@@ -243,6 +245,7 @@ static __forceinline__ __device__ void raygenLight()
     writeMainTraceOutputs(
         params.outputFlags, params.deviceOutputBuffers, idx, prd,
         incidentRayDirection, stokesIn, initialQMinusAxis, scatteringCount);
+    writePositionBounds(params.outputFlags, params.deviceOutputBuffers, idx, bounds);
 }
 
 extern "C" __global__ void __raygen__rg()

@@ -146,6 +146,44 @@ PT_INLINE PT_HD void writeFirstPosition(uint32_t outputFlags, const DeviceOutput
     }
 }
 
+/// Component-wise extent of the interaction points of a ray (MIN_POSITION, MAX_POSITION)
+struct PositionBounds
+{
+    float3 lo = make_float3(INFINITY, INFINITY, INFINITY);
+    float3 hi = make_float3(-INFINITY, -INFINITY, -INFINITY);
+};
+
+/// Adds the point a step ended at, unless the ray left the scene in that step
+PT_INLINE PT_HD void updatePositionBounds(uint32_t outputFlags, const RayData &after, PositionBounds &bounds)
+{
+    if (!(outputFlags & (OUT_MIN_POSITION | OUT_MAX_POSITION)))
+    {
+        return;
+    }
+    const bool escaped = after.state.done && after.state.absorbed == 0;
+    if (escaped)
+    {
+        return;
+    }
+    bounds.lo = make_float3(fminf(bounds.lo.x, after.origin.x), fminf(bounds.lo.y, after.origin.y), fminf(bounds.lo.z, after.origin.z));
+    bounds.hi = make_float3(fmaxf(bounds.hi.x, after.origin.x), fmaxf(bounds.hi.y, after.origin.y), fmaxf(bounds.hi.z, after.origin.z));
+}
+
+/// Writes the extent of a finished ray; NaN for a ray without any interaction
+PT_INLINE PT_HD void writePositionBounds(uint32_t outputFlags, const DeviceOutputBuffers &out, uint32_t idx, const PositionBounds &bounds)
+{
+    const bool none = bounds.lo.x > bounds.hi.x; // still the initial +inf / -inf
+    const float3 nan3 = make_float3(NAN, NAN, NAN);
+    if (outputFlags & OUT_MIN_POSITION)
+    {
+        out.minPosition[idx] = none ? nan3 : bounds.lo;
+    }
+    if (outputFlags & OUT_MAX_POSITION)
+    {
+        out.maxPosition[idx] = none ? nan3 : bounds.hi;
+    }
+}
+
 /// Slot of a ray in the trace buffers, or -1 if it is not traced
 PT_INLINE PT_HD int findTraceSlot(const TraceParams &trace, uint32_t ray)
 {

@@ -130,6 +130,14 @@ constexpr const char *OutputType_MEDIUM_PATH_LENGTH =
     "With k = 0 in every medium no ray is absorbed, and the result for any absorption coefficients alpha_m "
     "follows by weighting each ray with exp(-sum_m alpha_m L_m) (white Monte Carlo); this neglects the effect "
     "of k on the Fresnel coefficients (Simulation.use_complex_fresnel).";
+constexpr const char *OutputType_MIN_POSITION =
+    "float32 (N, 3): component-wise minimum of the points where the ray interacted (surfaces, volume "
+    "scattering, absorption); NaN for rays without an interaction. For a medium below z = 0, -MIN_POSITION[:, 2] "
+    "is the deepest point a ray reached, so one deep trace gives the result for any thinner layer over a black "
+    "base: keep the rays with MIN_POSITION[:, 2] > -H. Surface points are the spawn points just off the surface.";
+constexpr const char *OutputType_MAX_POSITION =
+    "float32 (N, 3): component-wise maximum of the points where the ray interacted; NaN for rays without an "
+    "interaction. With MIN_POSITION, the bounding box of the interactions of each ray.";
 
 constexpr const char *MeshGeometry = R"doc(A single closed or open triangle mesh.
 

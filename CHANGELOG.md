@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 ### Added
 
 - `MEDIUM_PATH_LENGTH` output: float64 (N, M), the geometric distance each ray travelled in each of the M materials. The segment to the point of absorption or volume scattering is included, and the final segment of a ray that leaves the scene is not. With k = 0 in every medium, weighting each ray with exp(-sum_m alpha_m L_m) gives the result for any absorption from a single trace ("white Monte Carlo"); this neglects the effect of k on the Fresnel coefficients
+- `MIN_POSITION` and `MAX_POSITION` outputs: the component-wise minimum and maximum of the interaction points of each ray (NaN without an interaction). For a medium below z = 0, `MIN_POSITION[:, 2]` is the deepest point reached, so one deep trace gives the result for any thinner layer over a black base
 
 ## 1.1.0 - 24-10-2026
 
