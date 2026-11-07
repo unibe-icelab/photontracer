@@ -1082,3 +1082,85 @@ def test_disk_normal_perpendicular_to_the_beam_is_rejected(backend):
     gen.direction = [1, 0, 0]
     with pytest.raises(ValueError, match="disk_normal"):
         _run_parallel_source(backend, gen)
+
+
+def _glass_sphere_simulation(backend, k, radius=2.0, rays=200_000):
+    """A beam over the whole cross-section of a glass sphere; real Fresnel, so k only absorbs."""
+    sphere = trimesh.creation.icosphere(subdivisions=4, radius=radius)
+    sim = Simulation(backend=backend)
+    sim.geometry = MeshGeometry(sphere.vertices, sphere.faces)
+    sim.materials = [Material(MaterialType.REFRACTIVE, 1 + 0j), Material(MaterialType.REFRACTIVE, complex(1.5, k))]
+    sim.wavelength_um = 1.0
+    sim.length_unit = LengthUnit.MILLI_METER
+    sim.use_complex_fresnel = False
+    sim.ray_generator = ParallelRayGenerator(number_of_rays=rays, origin=[0, 0, 10], direction=[0, 0, -1],
+                                             offset_radius=radius)
+    sim.outputs = [OutputType.RAY_STATE, OutputType.SCATTERING_COUNT, OutputType.MEDIUM_PATH_LENGTH]
+    sim.seed = 7
+    return sim
+
+
+def test_medium_path_length_of_a_slab_at_normal_incidence(backend):
+    # A 5 mm glass slab at z in [-5, 0], beam from z = 10: every glass passage adds 5 mm,
+    # and the vacuum segment before the slab adds 10 mm; segments leaving the scene are not counted
+    slab = trimesh.creation.box(extents=(100, 100, 5), transform=trimesh.transformations.translation_matrix((0, 0, -2.5)))
+    sim = Simulation(backend=backend)
+    sim.geometry = MeshGeometry(slab.vertices, slab.faces)
+    sim.materials = [Material(MaterialType.REFRACTIVE, 1 + 0j), Material(MaterialType.REFRACTIVE, 1.5 + 0j)]
+    sim.wavelength_um = 0.5
+    sim.length_unit = LengthUnit.MILLI_METER
+    sim.ray_generator = ParallelRayGenerator(number_of_rays=20_000, origin=[0, 0, 10], direction=[0, 0, -1], offset_radius=1)
+    sim.outputs = [OutputType.MEDIUM_PATH_LENGTH, OutputType.SCATTERING_COUNT, OutputType.RAY_STATE]
+    sim.run()
+
+    length = sim.get_output_buffer(OutputType.MEDIUM_PATH_LENGTH)
+    count = sim.get_output_buffer(OutputType.SCATTERING_COUNT)
+    assert length.shape == (20_000, 2) and length.dtype == np.float64
+    assert (sim.get_output_buffer(OutputType.RAY_STATE) == 0).all()
+    assert np.allclose(length[:, 0], 10, atol=1e-3)
+    # interactions: 1 = reflected at the top (no glass), otherwise count - 1 glass passages
+    passages = np.where(count == 1, 0, count - 1)
+    assert np.allclose(length[:, 1], 5 * passages, atol=1e-3)
+    assert set(np.unique(passages)) >= {0, 1, 2}
+
+
+def test_medium_path_length_is_reset_between_runs(backend):
+    sim = _glass_sphere_simulation(backend, 0.0, rays=20_000)
+    sim.run()
+    first = sim.get_output_buffer(OutputType.MEDIUM_PATH_LENGTH)
+    sim.run()
+    assert np.array_equal(first, sim.get_output_buffer(OutputType.MEDIUM_PATH_LENGTH))
+
+
+def test_medium_path_length_has_one_column_per_material(backend):
+    sim = _glass_sphere_simulation(backend, 0.0, rays=1000)
+    sim.run()
+    assert sim.get_output_buffer(OutputType.MEDIUM_PATH_LENGTH).shape == (1000, 2)
+    sim.materials = sim.materials + [Material(MaterialType.REFRACTIVE, 1.33 + 0j)]
+    sim.run()
+    length = sim.get_output_buffer(OutputType.MEDIUM_PATH_LENGTH)
+    assert length.shape == (1000, 3)
+    assert (length[:, 2] == 0).all()
+
+
+def test_white_monte_carlo_reweighting_matches_analog_absorption(backend):
+    # One trace without absorption, weighted with exp(-alpha L), equals the escape fraction of
+    # analog traces with absorption (real Fresnel, so k changes nothing else)
+    white = _glass_sphere_simulation(backend, 0.0)
+    white.run()
+    assert (white.get_output_buffer(OutputType.RAY_STATE) == 0).all()
+    length = white.get_output_buffer(OutputType.MEDIUM_PATH_LENGTH)[:, 1]
+    rays = len(length)
+    for k in (1e-5, 1e-4, 1e-3):
+        alpha = 4 * np.pi * k / 1e-3  # per mm at 1 um
+        weights = np.exp(-alpha * length)
+        reweighted = weights.mean()
+        analog = _glass_sphere_simulation(backend, k)
+        analog.seed = 11
+        analog.run()
+        escaped = (analog.get_output_buffer(OutputType.RAY_STATE) == 0).mean()
+        sigma = np.sqrt(escaped * (1 - escaped) / rays + weights.var() / rays)
+        assert abs(reweighted - escaped) < 4 * sigma + 1e-4, (k, reweighted, escaped, sigma)
+        if k == 1e-3:
+            # analog path lengths stop at the absorption point, so they are clearly shorter here
+            assert analog.get_output_buffer(OutputType.MEDIUM_PATH_LENGTH)[:, 1].mean() < 0.9 * length.mean()

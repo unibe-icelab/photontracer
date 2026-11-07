@@ -401,6 +401,12 @@ extern "C" __global__ void __closesthit__ch()
     auto nextSample = [&randState]() { return randNext(randState); };
 
     OptixPayloadRayContext ctx;
+    if (params.outputFlags & OUT_MEDIUM_PATH_LENGTH)
+    {
+        const uint32_t rayIdx = linearizeLaunchIndex(optixGetLaunchIndex(), optixGetLaunchDimensions());
+        ctx.mediumPathLength = params.deviceOutputBuffers.mediumPathLength +
+                               static_cast<uint64_t>(rayIdx) * params.numberOfMaterials;
+    }
     handleMaterialHit(ctx, hit, *hgData, params.lengthScale, params.useComplexFresnel, nextSample);
 
     setRandState(randState);

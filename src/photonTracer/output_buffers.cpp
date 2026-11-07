@@ -30,7 +30,7 @@ OutputBuffers::OutputBuffers(IRaytracingBackend &backend, const uint3 launchShap
         }
 
         const size_t elementCount = static_cast<size_t>(layout.shape.x) * layout.shape.y * layout.shape.z;
-        const size_t bufferSize = elementCount * descriptor.elementSize;
+        const size_t bufferSize = elementCount * descriptor.bytesPerElement();
 
         if (bufferSize > 0)
         {
@@ -89,6 +89,7 @@ DeviceOutputBuffers OutputBuffers::getDeviceOutputBuffers() const
     outputBuffers.qMinusAxisIn = getBuffer<float3>(OutputType::Q_MINUS_AXIS_IN);
     outputBuffers.directionHistogramHealpix = getBuffer<uint32_t>(OutputType::DIRECTION_HISTOGRAM_HEALPIX);
     outputBuffers.firstPosition = getBuffer<float3>(OutputType::FIRST_POSITION);
+    outputBuffers.mediumPathLength = getBuffer<double>(OutputType::MEDIUM_PATH_LENGTH);
 
     return outputBuffers;
 }
@@ -115,7 +116,7 @@ void OutputBuffers::clearZeroInitializedBuffers() const
             continue;
         }
 
-        const size_t bufferSize = elementCount * descriptor.elementSize;
+        const size_t bufferSize = elementCount * descriptor.bytesPerElement();
         backend_->clearBuffer(layout.devicePtr, bufferSize);
     }
 }
@@ -127,7 +128,7 @@ void OutputBuffers::copyToHost(OutputType type, void *host) const
     {
         if (descriptor.type == type)
         {
-            const size_t bytes = static_cast<size_t>(layout.shape.x) * layout.shape.y * layout.shape.z * descriptor.elementSize;
+            const size_t bytes = static_cast<size_t>(layout.shape.x) * layout.shape.y * layout.shape.z * descriptor.bytesPerElement();
             if (bytes > 0 && layout.devicePtr)
             {
                 backend_->copyBufferToHost(host, layout.devicePtr, bytes);

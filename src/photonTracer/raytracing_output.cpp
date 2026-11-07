@@ -29,6 +29,7 @@ RayTracingOutput::RayTracingOutput()
         {OutputType::Q_MINUS_AXIS_IN, "qMinusAxisIn", sizeof(float3), BufferDescriptor::ElementType::Float3, false},
         {OutputType::DIRECTION_HISTOGRAM_HEALPIX, "directionHistogramHealpix", sizeof(uint32_t), BufferDescriptor::ElementType::UInt32, false, 0, true},
         {OutputType::FIRST_POSITION, "firstPosition", sizeof(float3), BufferDescriptor::ElementType::Float3, false},
+        {OutputType::MEDIUM_PATH_LENGTH, "mediumPathLength", sizeof(double), BufferDescriptor::ElementType::Double, false, 0, true},
     };
 
     const auto expectedSize = static_cast<size_t>(OutputType::OUTPUT_TYPE_COUNT);
@@ -61,6 +62,20 @@ void RayTracingOutput::setBufferDimX(OutputType type, size_t bufferDimX)
         throw std::out_of_range("Invalid OutputType value");
     }
     bufferDescriptors_[index].bufferDimXOverride = bufferDimX;
+}
+
+void RayTracingOutput::setComponentCount(OutputType type, size_t componentCount)
+{
+    const auto index = static_cast<size_t>(type);
+    if (index >= bufferDescriptors_.size())
+    {
+        throw std::out_of_range("Invalid OutputType value");
+    }
+    if (componentCount == 0)
+    {
+        throw std::invalid_argument("componentCount must be > 0");
+    }
+    bufferDescriptors_[index].componentCount = componentCount;
 }
 
 void RayTracingOutput::enableOutput(OutputType type, bool enabled)

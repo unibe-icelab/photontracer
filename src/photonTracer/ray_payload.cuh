@@ -257,6 +257,7 @@ static __forceinline__ __device__ void setRandState(const RandState &randState)
 // Ray context backed by the payload registers of the current OptiX program
 struct OptixPayloadRayContext
 {
+    double *mediumPathLength = nullptr; // row of this ray in the MEDIUM_PATH_LENGTH buffer, or null
     __device__ float3 getOrigin() const { return getRayOrigin(); }
     __device__ void setOrigin(float3 origin) const { setRayOrigin(origin); }
     __device__ float3 getDirection() const { return getRayDirection(); }
@@ -271,4 +272,11 @@ struct OptixPayloadRayContext
     __device__ bool appendMedium(uint32_t medium, uint32_t &historySize) const { return ::appendMedium(medium, historySize); }
     __device__ bool removeLastOccurence(uint32_t medium, uint32_t &historySize) const { return ::removeLastOccurence(medium, historySize); }
     __device__ void setLastSegmentOpticalPathLength(float length) const { setOpticalPathLength(length); }
+    __device__ void addMediumPathLength(uint32_t medium, float length) const
+    {
+        if (mediumPathLength)
+        {
+            mediumPathLength[medium] += length;
+        }
+    }
 };

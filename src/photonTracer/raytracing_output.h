@@ -26,9 +26,13 @@ struct BufferDescriptor
     mutable bool enabled;
     size_t bufferDimXOverride;
     bool zeroInitialize;
+    size_t componentCount = 1; ///< values per element of elementType; > 1 adds a trailing array dimension
 
     BufferDescriptor(OutputType t, const std::string &n, size_t size, ElementType elemType, bool en = true, size_t bufferDimX = 0, bool zeroInit = false)
         : type(t), name(n), elementSize(size), elementType(elemType), enabled(en), bufferDimXOverride(bufferDimX), zeroInitialize(zeroInit) {}
+
+    /// Bytes of one element of the launch grid: elementSize times componentCount
+    size_t bytesPerElement() const { return elementSize * componentCount; }
 };
 
 class RayTracingOutput
@@ -43,6 +47,8 @@ public:
     const std::vector<BufferDescriptor> &getDescriptors() const;
 
     void setBufferDimX(OutputType type, size_t bufferDimX);
+
+    void setComponentCount(OutputType type, size_t componentCount);
 
     /**
      * Configure output buffers.

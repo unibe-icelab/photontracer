@@ -416,6 +416,14 @@ void Simulation::run()
         reallocationNeeded = configuredLaunchShape != launchShape;
     }
 
+    // One distance per material and ray; the row length follows the number of materials
+    if (rayTracingResult_ && rayTracingResult_->isOutputEnabled(OutputType::MEDIUM_PATH_LENGTH) &&
+        rayTracingResult_->getDescriptor(OutputType::MEDIUM_PATH_LENGTH).componentCount != materials_.size())
+    {
+        rayTracingResult_->setComponentCount(OutputType::MEDIUM_PATH_LENGTH, materials_.size());
+        buffersDirty_ = true;
+    }
+
     if (buffersDirty_ || reallocationNeeded)
     {
         allocateOutputBuffers(launchShape);
@@ -459,6 +467,7 @@ void Simulation::run()
     params.outputFlags = rayTracingResult_->getOutputFlags();
     params.healpixNside = healpixMissNside_;
     params.healpixBinCount = healpixHistogramBins_;
+    params.numberOfMaterials = static_cast<uint32_t>(materials_.size());
     params.useComplexFresnel = useComplexFresnel_;
     params.trace = trace;
 

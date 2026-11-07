@@ -212,6 +212,7 @@ PYBIND11_MODULE(photontracer_bindings, m)
         .value("Q_MINUS_AXIS_IN", OutputType::Q_MINUS_AXIS_IN, doc::OutputType_Q_MINUS_AXIS_IN)
         .value("DIRECTION_HISTOGRAM_HEALPIX", OutputType::DIRECTION_HISTOGRAM_HEALPIX, doc::OutputType_DIRECTION_HISTOGRAM_HEALPIX)
         .value("FIRST_POSITION", OutputType::FIRST_POSITION, doc::OutputType_FIRST_POSITION)
+        .value("MEDIUM_PATH_LENGTH", OutputType::MEDIUM_PATH_LENGTH, doc::OutputType_MEDIUM_PATH_LENGTH)
         .export_values();
 
     // Bind RefractiveIndex with support for Python complex numbers.
@@ -801,7 +802,13 @@ PYBIND11_MODULE(photontracer_bindings, m)
             }
             case BufferDescriptor::ElementType::Double:
             {
-                py::array_t<double> result(shapeFor(1));
+                // MEDIUM_PATH_LENGTH keeps its material axis even with a single material
+                auto dims = baseDimensions();
+                if (descriptor.componentCount > 1 || type == OutputType::MEDIUM_PATH_LENGTH)
+                {
+                    dims.push_back(static_cast<py::ssize_t>(descriptor.componentCount));
+                }
+                py::array_t<double> result(toShapeContainer(dims));
                 copyFromDevice(result.mutable_data());
                 return result;
             }

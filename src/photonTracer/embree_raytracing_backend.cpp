@@ -126,6 +126,10 @@ void traceLightRay(const EmbreeAccelerationStructure &structure, const HitGroupD
                             params.stokesVector, params.qMinusAxisSeed, nextSample, prd, stokesIn, qMinusAxisIn);
 
     MemoryRayContext ctx{&prd};
+    if (params.outputFlags & OUT_MEDIUM_PATH_LENGTH)
+    {
+        ctx.mediumPathLength = params.deviceOutputBuffers.mediumPathLength + static_cast<uint64_t>(idx) * params.numberOfMaterials;
+    }
     uint32_t scatteringCount = 0;
     const int traceSlot = findTraceSlot(params.trace, idx);
     for (;;)

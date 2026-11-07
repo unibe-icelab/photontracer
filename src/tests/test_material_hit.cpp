@@ -196,6 +196,38 @@ TEST(MaterialHit, AbsorptionInsideTheMedium)
     EXPECT_NEAR(scene.ray.opticalPathLength, 1.5 * distance, 1e-4);
 }
 
+TEST(MaterialHit, MediumPathLengthIsAddedToTheCurrentMedium)
+{
+    Scene scene(refractive(1.5f, 0.0f));
+    double lengths[2] = {1.0, 2.0}; // accumulated, not overwritten
+    MemoryRayContext ctx{&scene.ray};
+    ctx.mediumPathLength = lengths;
+    ScriptedSample sample{0.5f, 0.5f};
+    handleMaterialHit(ctx, scene.hit, scene.hg, 1.0f, true, sample);
+
+    EXPECT_NEAR(lengths[0], 1.0 + 5.0, 1e-6); // travelled in vacuum (medium 0) before entering the glass
+    EXPECT_NEAR(lengths[1], 2.0, 1e-12);
+    EXPECT_NEAR(scene.ray.opticalPathLength, 5.0, 1e-6);
+}
+
+TEST(MaterialHit, MediumPathLengthEndsAtTheAbsorption)
+{
+    Scene scene(refractive(1.5f, 0.01f));
+    scene.ray.state.currentMedium = 1;
+    scene.ray.state.currentMediumHistorySize = 1;
+    scene.ray.packedMediumHistory = 1;
+    double lengths[2] = {0.0, 0.0};
+    MemoryRayContext ctx{&scene.ray};
+    ctx.mediumPathLength = lengths;
+    ScriptedSample sample{0.9f};
+    handleMaterialHit(ctx, scene.hit, scene.hg, 1.0f, true, sample);
+
+    const float distance = -std::log(0.9f) / (4.0f * 3.14159265f * 0.01f);
+    EXPECT_EQ(scene.ray.state.absorbed, 1u);
+    EXPECT_NEAR(lengths[0], 0.0, 1e-12);
+    EXPECT_NEAR(lengths[1], distance, 1e-4); // geometric, without the factor n
+}
+
 TEST(MaterialHit, VolumeScatteringChangesDirection)
 {
     Scene scene(volumeScattering(1.33f, 0.0f, 1.0f, 0.8f));

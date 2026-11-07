@@ -34,6 +34,7 @@ struct RayData
 struct MemoryRayContext
 {
     RayData *ray;
+    double *mediumPathLength = nullptr; // row of this ray in the MEDIUM_PATH_LENGTH buffer, or null
 
     PT_HD float3 getOrigin() const { return ray->origin; }
     PT_HD void setOrigin(float3 origin) const { ray->origin = origin; }
@@ -63,4 +64,12 @@ struct MemoryRayContext
     }
 
     PT_HD void setLastSegmentOpticalPathLength(float length) const { ray->opticalPathLength += length; }
+
+    PT_HD void addMediumPathLength(uint32_t medium, float length) const
+    {
+        if (mediumPathLength)
+        {
+            mediumPathLength[medium] += length;
+        }
+    }
 };

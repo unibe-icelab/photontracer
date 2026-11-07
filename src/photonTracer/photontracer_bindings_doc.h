@@ -123,6 +123,13 @@ constexpr const char *OutputType_DIRECTION_HISTOGRAM_HEALPIX =
 constexpr const char *OutputType_FIRST_POSITION =
     "float32 (N, 3): position of the first interaction, at a surface or in a volume; NaN for rays that left "
     "the scene without one.";
+constexpr const char *OutputType_MEDIUM_PATH_LENGTH =
+    "float64 (N, M): geometric distance each ray travelled in each medium, M = len(Simulation.materials); "
+    "column 0 is the medium outside of all geometry. Segments are counted up to the next surface or to the "
+    "point of absorption or volume scattering; the final segment of a ray that leaves the scene is not counted. "
+    "With k = 0 in every medium no ray is absorbed, and the result for any absorption coefficients alpha_m "
+    "follows by weighting each ray with exp(-sum_m alpha_m L_m) (white Monte Carlo); this neglects the effect "
+    "of k on the Fresnel coefficients (Simulation.use_complex_fresnel).";
 
 constexpr const char *MeshGeometry = R"doc(A single closed or open triangle mesh.
 

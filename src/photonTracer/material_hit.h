@@ -124,6 +124,7 @@ PT_INLINE PT_HD void handleMaterialHit(
     }
 
     ctx.setLastSegmentOpticalPathLength(travelledDistance * currentRefractiveIndex.r);
+    ctx.addMediumPathLength(state.currentMedium, travelledDistance);
 
     if (didAbsorb || didScatter)
     {

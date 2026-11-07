@@ -47,6 +47,7 @@ struct InputParameters
     uint32_t outputFlags;
     uint32_t healpixNside;
     uint32_t healpixBinCount;
+    uint32_t numberOfMaterials; // row length of the MEDIUM_PATH_LENGTH buffer
     TraceParams trace;
 };
 
